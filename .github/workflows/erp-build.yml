@@ -19,6 +19,21 @@ jobs:
           open(p, 'w', encoding='utf-8').write(s.replace(a, b))
           PY
           git diff --stat
+      - name: Ajuste do registro de ligacoes
+        run: |
+          python3 - <<'PY'
+          p = 'pkg/whatsmeow/service/whatsmeow.go'
+          s = open(p, encoding='utf-8').read()
+          a = 'App state event received %+v", mycli.userID, evt)\n'
+          b = a + '\t\tif evt.SyncActionValue != nil && evt.GetCallLogAction() != nil {\n\t\t\t// alterado pelo ERP: repassa o registro de ligacao (inclui as feitas pelo celular)\n\t\t\tdoWebhook = true\n\t\t\tpostMap["event"] = "CallLog"\n\t\t}\n'
+          assert s.count(a) == 1, 'trecho do app state nao encontrado'
+          s = s.replace(a, b)
+          c = '"CallOfferNotice", "CallRelayLatency":'
+          assert s.count(c) == 3, 'lista de eventos de ligacao nao encontrada'
+          s = s.replace(c, '"CallOfferNotice", "CallRelayLatency", "CallLog":')
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+          git diff --stat
       - name: Compilar
         run: |
           docker build --target build --build-arg VERSION=0.7.3 -t erp-go .
@@ -28,4 +43,4 @@ jobs:
       - name: Publicar o arquivo
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create erp-0.7.3-played evolution-go-server sha256.txt --repo "$GITHUB_REPOSITORY" --title "0.7.3 com audio ouvido" --notes "Evolution GO 0.7.3 com um ajuste no repasse do recibo de audio ouvido."
+        run: gh release create erp-0.7.3-ligacao evolution-go-server sha256.txt --repo "$GITHUB_REPOSITORY" --title "0.7.3 com audio ouvido e ligacoes" --notes "Evolution GO 0.7.3 com ajustes no repasse do audio ouvido e do registro de ligacoes."
