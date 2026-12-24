@@ -1,0 +1,31 @@
+# ERP Rodrigo Oticas: gera o Evolution GO 0.7.3 com um unico ajuste: avisar quando o audio e ouvido (recibo "played").
+name: erp-build
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ajuste do audio ouvido
+        run: |
+          python3 - <<'PY'
+          p = 'pkg/whatsmeow/service/whatsmeow.go'
+          s = open(p, encoding='utf-8').read()
+          a = 'Message delivered to %s", mycli.userID, evt.SourceString())\n\t\t} else {'
+          b = 'Message delivered to %s", mycli.userID, evt.SourceString())\n\t\t} else if evt.Type == types.ReceiptTypePlayed {\n\t\t\t// alterado pelo ERP: repassa o audio ouvido\n\t\t\tpostMap["state"] = "Played"\n\t\t} else {'
+          assert s.count(a) == 1, 'trecho nao encontrado'
+          open(p, 'w', encoding='utf-8').write(s.replace(a, b))
+          PY
+          git diff --stat
+      - name: Compilar
+        run: |
+          docker build --target build --build-arg VERSION=0.7.3 -t erp-go .
+          docker create --name x erp-go
+          docker cp x:/build/server evolution-go-server
+          sha256sum evolution-go-server | tee sha256.txt
+      - name: Publicar o arquivo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create erp-0.7.3-played evolution-go-server sha256.txt --repo "$GITHUB_REPOSITORY" --title "0.7.3 com audio ouvido" --notes "Evolution GO 0.7.3 com um ajuste no repasse do recibo de audio ouvido."
